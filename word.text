@@ -1,0 +1,156 @@
+const SpaWebRoot = {
+  STG: {
+    UQ: "https://prodtest.uniqlo.com",
+    GU: "https://prodtest.gu-global.com", 
+    PLST: "https://prodtest.plst.com"
+  },
+  PROD: {
+    UQ: "https://www.uniqlo.com",
+    GU: "https://www.gu-global.com",
+    PLST: "https://www.plst.com"
+  }
+};
+
+const SpaWebPath = {
+  JP: "/jp/",
+  US: "/us/",
+  KR: "/kr/",
+  AT: "/eu-at/",
+  FI: "/eu-fi/",
+  GR: "/eu-gr/",
+  LU: "/eu-lu/",
+  IE: "/eu-ie/",
+  PL: "/eu-pl/",
+  PT: "/eu-pt/",
+  SI: "/eu-si/",
+  SK: "/eu-sk/",
+  LT: "/eu-lt/",
+  LV: "/eu-lv/",
+  EE: "/eu-ee/",
+  CZ: "/eu-cz/",
+  HU: "/eu-hu/",
+  RO: "/eu-ro/",
+  BG: "/eu-bg/",
+  HR: "/eu-hr/",
+  UK: "/uk/",
+  FR: "/fr/",
+  IT: "/it/",
+  BE: "/be/",
+  NL: "/nl/",
+  DE: "/de/",
+  ES: "/es/",
+  DK: "/dk/",
+  SE: "/se/",
+  TH: "/th/",
+  SG: "/sg/",
+  IN: "/in/",
+  ID: "/id/",
+  VN: "/vn/",
+  AU: "/au/",
+  PH: "/ph/",
+  MY: "/my/"
+};
+
+const regionLanguageMapper = {
+  'us': 'en',
+  'jp': 'ja',
+  'kr': 'ko',
+  'pl': 'en',
+  'at': 'en',
+  'fi': 'en',
+  'gr': 'en',
+  'ie': 'en',
+  'lu': 'en',
+  'pt': 'en',
+  'si': 'en',
+  'sk': 'en',
+  'lt': 'en',
+  'lv': 'en',
+  'ee': 'en',
+  'cz': 'en',
+  'hu': 'en',
+  'ro': 'en',
+  'bg': 'en',
+  'hr': 'en',
+  'it': 'it,en',
+  'be': 'nl,fr,en',
+  'nl': 'nl,en',
+  'de': 'de,en',
+  'es': 'es,en',
+  'dk': 'en',
+  'se': 'en',
+  'uk': 'en',
+  'fr': 'fr,en',
+  'th': 'th,en',
+  'sg': 'en',
+  'ph': 'en',
+  'au': 'en',
+  'in': 'en',
+  'id': 'id,en',
+  'vn': 'vi,en',
+  'my': 'en'
+};
+
+function constructUrl(env, brand, region) {
+  const baseUrl = SpaWebRoot[env][brand];
+  const path = SpaWebPath[region.toUpperCase()];
+  const languages = regionLanguageMapper[region.toLowerCase()];
+  
+  return `${baseUrl}${path}?lang=${languages}`;
+//   renderSection("STG", stgEntries);
+//   renderSection("PROD", prodEntries);
+}
+
+/**
+ * 保存当前标签页 URL 与所选环境
+ */
+function saveCurrentUrl() {
+  chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+    const tab = tabs[0];
+    const url = tab.url;
+    const title = tab.title;
+    const env = envSelect.value; // "STG" 或 "PROD"
+
+    const newEntry = { env, url, title };
+
+    chrome.storage.local.get({ savedUrls: [] }, (data) => {
+      const entries = data.savedUrls;
+      // 跳过重复：同一环境下相同 URL
+      const duplicate = entries.some(
+        (item) => item.env === newEntry.env && item.url === newEntry.url
+      );
+      if (!duplicate) {
+        entries.push(newEntry);
+        chrome.storage.local.set({ savedUrls: entries }, () => {
+          updateAndRender(entries);
+        });
+      }
+    });
+  });
+}
+
+/**
+ * 删除指定环境下、指定索引的条目
+ * @param {string} env - "STG" or "PROD"
+ * @param {number} idx - 该环境对应列表中的索引
+ */
+function removeEntry(env, idx) {
+  chrome.storage.local.get({ savedUrls: [] }, (data) => {
+    let entries = data.savedUrls;
+    // 找到属于该 env 的所有条目
+    const grouped = entries.filter(item => item.env === env);
+    // 要删除的目标项
+    const target = grouped[idx];
+    if (!target) return;
+
+    // 在原数组中找到并移除
+    entries = entries.filter(item => !(item.env === env && item.url === target.url));
+    chrome.storage.local.set({ savedUrls: entries }, () => {
+      updateAndRender(entries);
+    });
+  });
+}
+
+// 事件绑定
+saveBtn.addEventListener('click', saveCurrentUrl);
+document.addEventListener('DOMContentLoaded', loadAllEntries);

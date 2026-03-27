@@ -1,0 +1,59 @@
+﻿<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>URL Saver Smoke Tests</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 16px; }
+        .ok { color: #1d7f31; }
+        .fail { color: #c7254e; }
+        pre { background: #f6f8fa; padding: 12px; }
+    </style>
+</head>
+<body>
+    <h3>URL Saver Smoke Tests</h3>
+    <pre id="log"></pre>
+
+    <script src="config/default-profile.js"></script>
+    <script src="config/profiles.js"></script>
+    <script>
+        const logEl = document.getElementById("log");
+
+        function log(line, ok) {
+            const div = document.createElement("div");
+            div.className = ok ? "ok" : "fail";
+            div.textContent = `${ok ? "PASS" : "FAIL"} - ${line}`;
+            logEl.appendChild(div);
+        }
+
+        function assert(name, condition) {
+            log(name, !!condition);
+            if (!condition) {
+                throw new Error(name);
+            }
+        }
+
+        try {
+            const profile = window.getUrlSaverProfile("default");
+            assert("能读取 default profile", !!profile);
+            assert("profile 含 spaWebRoot", !!profile.spaWebRoot && !!profile.spaWebRoot.STG);
+            assert("profile 含 defaultEntryBlueprints", Array.isArray(profile.defaultEntryBlueprints) && profile.defaultEntryBlueprints.length > 0);
+
+            const key = window.getSavedUrlsStorageKey("default");
+            assert("storage key 生成正确", key === "savedUrls::default");
+
+            const shouldMigrate = window.shouldMigrateLegacySavedUrls([{ id: 1 }], []);
+            assert("旧键有数据且新键为空时应迁移", shouldMigrate === true);
+
+            const shouldNotMigrate = window.shouldMigrateLegacySavedUrls([{ id: 1 }], [{ id: 2 }]);
+            assert("新键已有数据时不迁移", shouldNotMigrate === false);
+
+            const shouldNotMigrateNoLegacy = window.shouldMigrateLegacySavedUrls([], []);
+            assert("旧键无数据时不迁移", shouldNotMigrateNoLegacy === false);
+        } catch (e) {
+            console.error(e);
+        }
+    </script>
+</body>
+</html>

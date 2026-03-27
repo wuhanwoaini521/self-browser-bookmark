@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "URL Saver",
+  "version": "1.0.0",
+  "description": "在弹出页保存当前标签的 URL, 并可一键跳转。",
+  "incognito": "split",
+  "icons": {
+    "16": "icons/16.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "permissions": ["activeTab", "storage", "tabs", "cookies", "scripting"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "host_permissions": ["https://*/*"],
+  "action": {
+    "default_icon": {
+      "16": "icons/16.png",
+      "48": "icons/48.png"
+    },
+    "default_popup": "popup.html"
+  }
+}
