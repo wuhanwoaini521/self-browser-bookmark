@@ -11,11 +11,20 @@ const catsSTG = document.getElementById("catsSTG");
 const catsPROD = document.getElementById("catsPROD");
 
 const clearENV = document.getElementById("clearAll");
+const batchOpenSTGBtn = document.getElementById("batchOpenSTG");
+const batchOpenPRODBtn = document.getElementById("batchOpenPROD");
+const batchClearSTGBtn = document.getElementById("batchClearSTG");
+const batchClearPRODBtn = document.getElementById("batchClearPROD");
+const batchOpenWrapSTG = document.getElementById("batchOpenWrapSTG");
+const batchOpenWrapPROD = document.getElementById("batchOpenWrapPROD");
+const batchOpenCountSTG = document.getElementById("batchOpenCountSTG");
+const batchOpenCountPROD = document.getElementById("batchOpenCountPROD");
 
 const ACTIVE_PROFILE_KEY = "activeProfileId";
 const LEGACY_SAVED_URLS_KEY = "savedUrls";
 
 let activeProfileId = window.URL_SAVER_DEFAULT_PROFILE_ID || "default";
+const selectedEntryKeys = new Set();
 
 function normalizeEntries(rawValue) {
   if (Array.isArray(rawValue)) {
@@ -169,6 +178,56 @@ function migrateLegacySavedUrlsIfNeeded(profileId, done) {
   });
 }
 
+function getEntryKey(entry) {
+  return `${entry.env}::${entry.category}::${entry.url}`;
+}
+
+function cleanupSelectedEntryKeys(allEntries) {
+  const allKeys = new Set(allEntries.map(getEntryKey));
+  Array.from(selectedEntryKeys).forEach((key) => {
+    if (!allKeys.has(key)) {
+      selectedEntryKeys.delete(key);
+    }
+  });
+}
+
+function getSelectedEntriesByEnv(env, entries) {
+  return entries.filter((entry) => entry.env === env && selectedEntryKeys.has(getEntryKey(entry)));
+}
+
+function refreshBatchOpenUI(env, entries) {
+  const wrap = env === "STG" ? batchOpenWrapSTG : batchOpenWrapPROD;
+  const countEl = env === "STG" ? batchOpenCountSTG : batchOpenCountPROD;
+  if (!wrap || !countEl) {
+    return;
+  }
+
+  const selectedCount = getSelectedEntriesByEnv(env, entries).length;
+  if (selectedCount > 0) {
+    wrap.style.display = "block";
+    countEl.textContent = `已勾选 ${selectedCount} 条`;
+    return;
+  }
+
+  wrap.style.display = "none";
+  countEl.textContent = "";
+}
+
+function openSelectedEntries(env, entries) {
+  const selectedEntries = getSelectedEntriesByEnv(env, entries);
+  selectedEntries.forEach((entry) => {
+    chrome.tabs.create({ url: entry.url, active: false });
+  });
+}
+
+function clearSelectedEntriesByEnv(env) {
+  Array.from(selectedEntryKeys).forEach((key) => {
+    if (key.startsWith(`${env}::`)) {
+      selectedEntryKeys.delete(key);
+    }
+  });
+}
+
 function renderSection(env, entries) {
   const container = env === "STG" ? catsSTG : catsPROD;
   const emptyEl = env === "STG" ? emptySTG : emptyPROD;
@@ -194,6 +253,23 @@ function renderSection(env, entries) {
 
     itemsOfCat.forEach((item) => {
       const li = document.createElement("li");
+      const entryKey = getEntryKey(item);
+
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.checked = selectedEntryKeys.has(entryKey);
+      checkbox.addEventListener("click", (e) => {
+        e.stopPropagation();
+      });
+      checkbox.addEventListener("change", () => {
+        if (checkbox.checked) {
+          selectedEntryKeys.add(entryKey);
+        } else {
+          selectedEntryKeys.delete(entryKey);
+        }
+        refreshBatchOpenUI(env, entries);
+      });
+      li.appendChild(checkbox);
 
       const mainArea = document.createElement("div");
       mainArea.className = "entry-main";
@@ -349,11 +425,14 @@ function loadAllEntries() {
 }
 
 function updateAndRender(allEntries) {
+  cleanupSelectedEntryKeys(allEntries);
   const stgEntries = allEntries.filter((item) => item.env === "STG");
   const prodEntries = allEntries.filter((item) => item.env === "PROD");
 
   renderSection("STG", stgEntries);
   renderSection("PROD", prodEntries);
+  refreshBatchOpenUI("STG", stgEntries);
+  refreshBatchOpenUI("PROD", prodEntries);
 }
 
 function saveCurrentUrl() {
@@ -532,6 +611,7 @@ function initializeActiveProfile(callback) {
 function handleProfileChange() {
   const nextProfileId = resolveProfileId(profileSelect.value);
   activeProfileId = nextProfileId;
+  selectedEntryKeys.clear();
 
   const updateData = {};
   updateData[ACTIVE_PROFILE_KEY] = nextProfileId;
@@ -551,6 +631,44 @@ if (clearENV) {
 
 if (saveBtn) {
   saveBtn.addEventListener("click", saveCurrentUrl);
+}
+
+if (batchOpenSTGBtn) {
+  batchOpenSTGBtn.addEventListener("click", () => {
+    const storageKey = getSavedUrlsKey(activeProfileId);
+    const defaults = {};
+    defaults[storageKey] = [];
+    chrome.storage.local.get(defaults, (data) => {
+      const entries = normalizeEntries(data[storageKey]).filter((item) => item.env === "STG");
+      openSelectedEntries("STG", entries);
+    });
+  });
+}
+
+if (batchOpenPRODBtn) {
+  batchOpenPRODBtn.addEventListener("click", () => {
+    const storageKey = getSavedUrlsKey(activeProfileId);
+    const defaults = {};
+    defaults[storageKey] = [];
+    chrome.storage.local.get(defaults, (data) => {
+      const entries = normalizeEntries(data[storageKey]).filter((item) => item.env === "PROD");
+      openSelectedEntries("PROD", entries);
+    });
+  });
+}
+
+if (batchClearSTGBtn) {
+  batchClearSTGBtn.addEventListener("click", () => {
+    clearSelectedEntriesByEnv("STG");
+    loadAllEntries();
+  });
+}
+
+if (batchClearPRODBtn) {
+  batchClearPRODBtn.addEventListener("click", () => {
+    clearSelectedEntriesByEnv("PROD");
+    loadAllEntries();
+  });
 }
 
 document.addEventListener("DOMContentLoaded", () => {
