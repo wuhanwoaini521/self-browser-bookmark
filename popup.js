@@ -19,9 +19,119 @@ const batchOpenWrapSTG = document.getElementById("batchOpenWrapSTG");
 const batchOpenWrapPROD = document.getElementById("batchOpenWrapPROD");
 const batchOpenCountSTG = document.getElementById("batchOpenCountSTG");
 const batchOpenCountPROD = document.getElementById("batchOpenCountPROD");
+const heroTime = document.getElementById("heroTime");
+const heroWeekday = document.getElementById("heroWeekday");
+const heroDate = document.getElementById("heroDate");
+const heroProfile = document.getElementById("heroProfile");
+const popupShell = document.querySelector(".popup-shell");
+const themeDarkBtn = document.getElementById("themeDarkBtn");
+const themeLightBtn = document.getElementById("themeLightBtn");
 
 const ACTIVE_PROFILE_KEY = "activeProfileId";
 const LEGACY_SAVED_URLS_KEY = "savedUrls";
+const THEME_MODE_KEY = "popupThemeMode";
+
+const PIXEL_GLYPHS = {
+  "0": [
+    "01110",
+    "10001",
+    "10011",
+    "10101",
+    "11001",
+    "10001",
+    "01110"
+  ],
+  "1": [
+    "00100",
+    "01100",
+    "00100",
+    "00100",
+    "00100",
+    "00100",
+    "01110"
+  ],
+  "2": [
+    "01110",
+    "10001",
+    "00001",
+    "00010",
+    "00100",
+    "01000",
+    "11111"
+  ],
+  "3": [
+    "11110",
+    "00001",
+    "00001",
+    "01110",
+    "00001",
+    "00001",
+    "11110"
+  ],
+  "4": [
+    "00010",
+    "00110",
+    "01010",
+    "10010",
+    "11111",
+    "00010",
+    "00010"
+  ],
+  "5": [
+    "11111",
+    "10000",
+    "10000",
+    "11110",
+    "00001",
+    "00001",
+    "11110"
+  ],
+  "6": [
+    "01110",
+    "10000",
+    "10000",
+    "11110",
+    "10001",
+    "10001",
+    "01110"
+  ],
+  "7": [
+    "11111",
+    "00001",
+    "00010",
+    "00100",
+    "01000",
+    "01000",
+    "01000"
+  ],
+  "8": [
+    "01110",
+    "10001",
+    "10001",
+    "01110",
+    "10001",
+    "10001",
+    "01110"
+  ],
+  "9": [
+    "01110",
+    "10001",
+    "10001",
+    "01111",
+    "00001",
+    "00001",
+    "01110"
+  ],
+  ":": [
+    "0",
+    "1",
+    "0",
+    "0",
+    "1",
+    "0",
+    "0"
+  ]
+};
 
 let activeProfileId = window.URL_SAVER_DEFAULT_PROFILE_ID || "default";
 const selectedEntryKeys = new Set();
@@ -80,6 +190,48 @@ function getCurrentProfile() {
   };
 }
 
+function getCurrentProfileName() {
+  const profile = getCurrentProfile();
+  return profile.name || profile.id || "Default";
+}
+
+function setThemeMode(mode) {
+  const nextMode = mode === "light" ? "light" : "dark";
+  document.body.dataset.theme = nextMode;
+
+  if (themeDarkBtn) {
+    themeDarkBtn.classList.toggle("active", nextMode === "dark");
+  }
+  if (themeLightBtn) {
+    themeLightBtn.classList.toggle("active", nextMode === "light");
+  }
+}
+
+function renderPixelTime(timeLabel) {
+  if (!heroTime) {
+    return;
+  }
+
+  heroTime.innerHTML = "";
+  Array.from(timeLabel).forEach((char) => {
+    const pattern = PIXEL_GLYPHS[char];
+    if (!pattern) {
+      return;
+    }
+
+    const digit = document.createElement("div");
+    digit.className = `pixel-digit${char === ":" ? " is-colon" : ""}`;
+    pattern.forEach((row) => {
+      Array.from(row).forEach((cell) => {
+        const dot = document.createElement("span");
+        dot.className = `pixel-dot${cell === "1" ? " on" : ""}`;
+        digit.appendChild(dot);
+      });
+    });
+    heroTime.appendChild(digit);
+  });
+}
+
 function getSavedUrlsKey(profileId) {
   if (window.getSavedUrlsStorageKey) {
     return window.getSavedUrlsStorageKey(profileId);
@@ -117,6 +269,47 @@ function buildDefaultEntries(profileId) {
     .filter((item) => !!item.url);
 }
 
+function renderHeroClock() {
+  if (!heroTime && !heroWeekday && !heroDate) {
+    return;
+  }
+
+  const now = new Date();
+  const weekday = now.toLocaleDateString("en-US", { weekday: "long" });
+  const dateLabel = now.toLocaleDateString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric"
+  });
+  const timeLabel = now.toLocaleTimeString("en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false
+  });
+
+  renderPixelTime(timeLabel);
+  if (heroWeekday) {
+    heroWeekday.textContent = weekday;
+  }
+  if (heroDate) {
+    heroDate.textContent = dateLabel;
+  }
+}
+
+function updateHeroProfile() {
+  if (!heroProfile) {
+    return;
+  }
+
+  heroProfile.textContent = `profile ${getCurrentProfileName()}`;
+}
+
+function startHeroDisplay() {
+  renderHeroClock();
+  updateHeroProfile();
+  window.setInterval(renderHeroClock, 30 * 1000);
+}
+
 function populateProfileSelect() {
   if (!profileSelect) {
     return;
@@ -136,6 +329,7 @@ function populateProfileSelect() {
   const resolved = resolveProfileId(activeProfileId);
   activeProfileId = resolved;
   profileSelect.value = resolved;
+  updateHeroProfile();
 }
 
 function shouldMigrateLegacySavedUrlsCompat(legacyEntries, scopedEntries) {
@@ -211,6 +405,95 @@ function refreshBatchOpenUI(env, entries) {
 
   wrap.style.display = "none";
   countEl.textContent = "";
+}
+
+function closeModal(overlay) {
+  if (overlay && overlay.parentNode) {
+    overlay.parentNode.removeChild(overlay);
+  }
+}
+
+function flashButtonState(button, text, className, duration) {
+  if (!button) {
+    return;
+  }
+
+  button.textContent = text;
+  button.disabled = true;
+  button.classList.remove("is-success", "is-error");
+  if (className) {
+    button.classList.add(className);
+  }
+
+  window.setTimeout(() => {
+    button.textContent = "Inject Cookie";
+    button.disabled = false;
+    button.classList.remove("is-success", "is-error");
+  }, duration);
+}
+
+function setupPointerGlow() {
+  if (!popupShell) {
+    return;
+  }
+
+  let lastX = null;
+  let lastY = null;
+
+  const updateGlow = (event) => {
+    const rect = popupShell.getBoundingClientRect();
+    const x = ((event.clientX - rect.left) / rect.width) * 100;
+    const y = ((event.clientY - rect.top) / rect.height) * 100;
+    const deltaX = lastX === null ? 0 : event.clientX - lastX;
+    const deltaY = lastY === null ? 0 : event.clientY - lastY;
+    const angle = Math.atan2(deltaY, deltaX) * (180 / Math.PI);
+    const speed = Math.min(Math.hypot(deltaX, deltaY), 26);
+    const trailOpacity = Math.min(0.82, 0.18 + speed / 34);
+    const trailScale = Math.min(1.22, 0.72 + speed / 52);
+
+    popupShell.style.setProperty("--glow-x", `${Math.max(0, Math.min(100, x))}%`);
+    popupShell.style.setProperty("--glow-y", `${Math.max(0, Math.min(100, y))}%`);
+    popupShell.style.setProperty("--glow-angle", `${Number.isFinite(angle) ? angle : 0}deg`);
+    popupShell.style.setProperty("--trail-opacity", trailOpacity.toFixed(2));
+    popupShell.style.setProperty("--trail-scale", trailScale.toFixed(2));
+    popupShell.style.setProperty("--glow-opacity", `${Math.min(0.96, 0.7 + speed / 90)}`);
+    lastX = event.clientX;
+    lastY = event.clientY;
+  };
+
+  popupShell.addEventListener("mousemove", updateGlow);
+  popupShell.addEventListener("mouseenter", updateGlow);
+  popupShell.addEventListener("mouseleave", () => {
+    popupShell.style.setProperty("--trail-opacity", "0");
+    popupShell.style.setProperty("--trail-scale", "0.7");
+    popupShell.style.setProperty("--glow-opacity", "0.72");
+    lastX = null;
+    lastY = null;
+  });
+}
+
+function setupFrameActions() {
+  if (themeDarkBtn) {
+    themeDarkBtn.addEventListener("click", () => {
+      chrome.storage.local.set({ [THEME_MODE_KEY]: "dark" }, () => {
+        setThemeMode("dark");
+      });
+    });
+  }
+
+  if (themeLightBtn) {
+    themeLightBtn.addEventListener("click", () => {
+      chrome.storage.local.set({ [THEME_MODE_KEY]: "light" }, () => {
+        setThemeMode("light");
+      });
+    });
+  }
+}
+
+function initializeTheme() {
+  chrome.storage.local.get({ [THEME_MODE_KEY]: "dark" }, (data) => {
+    setThemeMode(data[THEME_MODE_KEY]);
+  });
 }
 
 function openSelectedEntries(env, entries) {
@@ -298,48 +581,51 @@ function renderSection(env, entries) {
       editBtn.addEventListener("click", (e) => {
         e.stopPropagation();
 
+        const overlay = document.createElement("div");
+        overlay.className = "edit-modal-overlay";
+        overlay.addEventListener("click", (event) => {
+          if (event.target === overlay) {
+            closeModal(overlay);
+          }
+        });
+
         const modal = document.createElement("div");
-        modal.style.position = "fixed";
-        modal.style.top = "50%";
-        modal.style.left = "50%";
-        modal.style.width = "80%";
-        modal.style.transform = "translate(-50%, -50%)";
-        modal.style.backgroundColor = "white";
-        modal.style.padding = "20px";
-        modal.style.borderRadius = "5px";
-        modal.style.boxShadow = "0 0 10px rgba(0,0,0,0.5)";
-        modal.style.zIndex = "1000";
+        modal.className = "edit-modal";
+        overlay.appendChild(modal);
+
+        const title = document.createElement("h3");
+        title.className = "edit-modal-title";
+        title.textContent = "Edit Entry";
+        modal.appendChild(title);
 
         const titleLabel = document.createElement("label");
         titleLabel.textContent = "标题:";
-        titleLabel.style.display = "block";
+        titleLabel.className = "edit-modal-label";
         modal.appendChild(titleLabel);
 
         const titleInput = document.createElement("input");
         titleInput.type = "text";
         titleInput.value = item.title;
-        titleInput.style.width = "100%";
-        titleInput.style.marginBottom = "10px";
+        titleInput.className = "edit-modal-input";
         modal.appendChild(titleInput);
 
         const urlLabel = document.createElement("label");
         urlLabel.textContent = "链接:";
-        urlLabel.style.display = "block";
+        urlLabel.className = "edit-modal-label";
         modal.appendChild(urlLabel);
 
         const urlInput = document.createElement("input");
         urlInput.type = "text";
         urlInput.value = item.url;
-        urlInput.style.width = "100%";
-        urlInput.style.marginBottom = "10px";
+        urlInput.className = "edit-modal-input";
         modal.appendChild(urlInput);
 
         const buttons = document.createElement("div");
-        buttons.style.textAlign = "right";
+        buttons.className = "edit-modal-buttons";
 
         const confirmBtn = document.createElement("button");
         confirmBtn.textContent = "确认";
-        confirmBtn.style.marginRight = "10px";
+        confirmBtn.className = "modal-btn confirm";
         confirmBtn.onclick = () => {
           const newTitle = titleInput.value.trim();
           const newUrl = urlInput.value.trim();
@@ -367,19 +653,20 @@ function renderSection(env, entries) {
               });
             });
           }
-          document.body.removeChild(modal);
+          closeModal(overlay);
         };
         buttons.appendChild(confirmBtn);
 
         const cancelBtn = document.createElement("button");
         cancelBtn.textContent = "取消";
+        cancelBtn.className = "modal-btn";
         cancelBtn.onclick = () => {
-          document.body.removeChild(modal);
+          closeModal(overlay);
         };
         buttons.appendChild(cancelBtn);
 
         modal.appendChild(buttons);
-        document.body.appendChild(modal);
+        document.body.appendChild(overlay);
         titleInput.focus();
       });
       li.appendChild(editBtn);
@@ -541,28 +828,15 @@ function setupCookieInjection() {
       chrome.runtime.sendMessage(payload, (response) => {
         if (chrome.runtime.lastError) {
           console.error("消息发送失败:", chrome.runtime.lastError.message);
-          setCookieBtn.textContent = "发送消息失败 ?";
-          setCookieBtn.disabled = true;
-          setTimeout(() => {
-            setCookieBtn.textContent = "Inject Cookie";
-            setCookieBtn.disabled = false;
-          }, 2000);
+          flashButtonState(setCookieBtn, "发送消息失败", "is-error", 2000);
           return;
         }
 
         if (response && response.success) {
-          setCookieBtn.textContent = "设置成功 ?";
-          setCookieBtn.disabled = true;
-          setTimeout(() => {
-            setCookieBtn.textContent = "Inject Cookie";
-            setCookieBtn.disabled = false;
-          }, 3000);
+          flashButtonState(setCookieBtn, "设置成功", "is-success", 3000);
         } else {
           console.error("Background 设置 Cookie 失败:", response && response.error);
-          setCookieBtn.textContent = "设置失败 ?";
-          setTimeout(() => {
-            setCookieBtn.textContent = "Inject Cookie";
-          }, 3000);
+          flashButtonState(setCookieBtn, "设置失败", "is-error", 3000);
         }
       });
     });
@@ -596,6 +870,7 @@ function initializeActiveProfile(callback) {
     if (profileSelect) {
       profileSelect.value = activeProfileId;
     }
+    updateHeroProfile();
 
     if (data[ACTIVE_PROFILE_KEY] !== activeProfileId) {
       const updateData = {};
@@ -612,6 +887,7 @@ function handleProfileChange() {
   const nextProfileId = resolveProfileId(profileSelect.value);
   activeProfileId = nextProfileId;
   selectedEntryKeys.clear();
+  updateHeroProfile();
 
   const updateData = {};
   updateData[ACTIVE_PROFILE_KEY] = nextProfileId;
@@ -672,7 +948,11 @@ if (batchClearPRODBtn) {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+  initializeTheme();
+  startHeroDisplay();
   initializeActiveProfile(loadAllEntries);
   setupCookieInjection();
+  setupPointerGlow();
+  setupFrameActions();
   setupTabs();
 });
