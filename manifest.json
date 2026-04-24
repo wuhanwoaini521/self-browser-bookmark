@@ -9,11 +9,14 @@
     "48": "icons/48.png",
     "128": "icons/128.png"
   },
-  "permissions": ["activeTab", "storage", "tabs", "cookies", "scripting"],
+  "permissions": ["activeTab", "storage", "tabs", "cookies", "scripting", "sidePanel"],
   "background": {
     "service_worker": "background.js"
   },
   "host_permissions": ["https://*/*"],
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
   "action": {
     "default_icon": {
       "16": "icons/16.png",

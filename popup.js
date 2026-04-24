@@ -26,6 +26,7 @@ const heroProfile = document.getElementById("heroProfile");
 const popupShell = document.querySelector(".popup-shell");
 const themeDarkBtn = document.getElementById("themeDarkBtn");
 const themeLightBtn = document.getElementById("themeLightBtn");
+const openSidePanelBtn = document.getElementById("openSidePanelBtn");
 
 const ACTIVE_PROFILE_KEY = "activeProfileId";
 const LEGACY_SAVED_URLS_KEY = "savedUrls";
@@ -418,6 +419,8 @@ function flashButtonState(button, text, className, duration) {
     return;
   }
 
+  const originalText = button.dataset.originalText || button.textContent;
+  button.dataset.originalText = originalText;
   button.textContent = text;
   button.disabled = true;
   button.classList.remove("is-success", "is-error");
@@ -426,7 +429,7 @@ function flashButtonState(button, text, className, duration) {
   }
 
   window.setTimeout(() => {
-    button.textContent = "Inject Cookie";
+    button.textContent = originalText;
     button.disabled = false;
     button.classList.remove("is-success", "is-error");
   }, duration);
@@ -569,6 +572,7 @@ function renderSection(env, entries) {
       const link = document.createElement("a");
       link.className = "entry-link";
       link.textContent = item.title || item.url;
+      link.title = item.title || item.url;
       link.href = "#";
       link.addEventListener("click", (e) => {
         e.preventDefault();
@@ -755,6 +759,23 @@ function saveCurrentUrl() {
   });
 }
 
+async function openSidePanel() {
+  if (!chrome.sidePanel || typeof chrome.sidePanel.open !== "function") {
+    flashButtonState(openSidePanelBtn, "当前浏览器不支持", "is-error", 2000);
+    return;
+  }
+
+  try {
+    const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+    const tab = tabs[0];
+    await chrome.sidePanel.open({ windowId: tab.windowId });
+    window.close();
+  } catch (error) {
+    console.error("打开侧边栏失败:", error);
+    flashButtonState(openSidePanelBtn, "打开失败", "is-error", 2000);
+  }
+}
+
 function removeEntry(env, entry) {
   const storageKey = getSavedUrlsKey(activeProfileId);
   const defaults = {};
@@ -907,6 +928,10 @@ if (clearENV) {
 
 if (saveBtn) {
   saveBtn.addEventListener("click", saveCurrentUrl);
+}
+
+if (openSidePanelBtn) {
+  openSidePanelBtn.addEventListener("click", openSidePanel);
 }
 
 if (batchOpenSTGBtn) {

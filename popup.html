@@ -3,6 +3,11 @@
     <head>
         <meta charset="utf-8" />
         <title>URL Saver with Category</title>
+        <script>
+            if (new URLSearchParams(location.search).get("surface") === "sidepanel") {
+                document.documentElement.classList.add("sidepanel-surface");
+            }
+        </script>
         <style>
             :root {
                 --bg: #07070c;
@@ -70,6 +75,17 @@
                 transition: background 180ms ease, color 180ms ease;
             }
 
+            html.sidepanel-surface,
+            html.sidepanel-surface body {
+                width: 100%;
+                min-width: 0;
+                height: 100%;
+            }
+
+            html.sidepanel-surface body {
+                overflow-x: hidden;
+            }
+
             body[data-theme="light"] {
                 background:
                     radial-gradient(circle at top left, rgba(174, 153, 255, 0.18), transparent 30%),
@@ -105,6 +121,11 @@
                 backdrop-filter: blur(14px);
                 isolation: isolate;
                 background-size: 12px 12px, auto, auto, auto;
+            }
+
+            html.sidepanel-surface .popup-shell {
+                min-height: calc(100vh - 16px);
+                border-radius: 16px;
             }
 
             body[data-theme="light"] .popup-shell {
@@ -479,7 +500,7 @@
                 overflow: hidden;
                 padding: 10px 10px;
                 cursor: pointer;
-                word-break: break-all;
+                word-break: normal;
                 display: flex;
                 align-items: center;
                 gap: 8px;
@@ -576,15 +597,17 @@
                 display: flex;
                 align-items: center;
                 gap: 8px;
-                flex-grow: 1;
+                flex: 1 1 auto;
                 min-width: 0;
+                overflow: hidden;
                 cursor: pointer;
             }
 
             .entry-link {
                 text-decoration: none;
                 color: #f0ede8;
-                flex-grow: 1;
+                flex: 1 1 auto;
+                min-width: 0;
                 overflow: hidden;
                 text-overflow: ellipsis;
                 white-space: nowrap;
@@ -655,6 +678,7 @@
                 min-width: 34px;
                 font-size: 11px;
                 letter-spacing: 0.14em;
+                flex: 0 0 auto;
             }
 
             .edit-btn {
@@ -666,6 +690,8 @@
                 font-size: 11px;
                 color: var(--ink);
                 letter-spacing: 0.08em;
+                flex: 0 0 auto;
+                white-space: nowrap;
                 transition:
                     border-color 140ms ease,
                     background-color 140ms ease,
@@ -682,6 +708,8 @@
                 font-size: 11px;
                 color: #ffb2bf;
                 letter-spacing: 0.08em;
+                flex: 0 0 auto;
+                white-space: nowrap;
                 transition:
                     border-color 140ms ease,
                     background-color 140ms ease,
@@ -826,6 +854,18 @@
                     linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.06)),
                     linear-gradient(90deg, rgba(105, 240, 200, 0.2), rgba(129, 151, 255, 0.18));
                 border-color: rgba(255, 255, 255, 0.18);
+            }
+
+            #openSidePanelBtn {
+                grid-column: 1 / -1;
+            }
+
+            html.sidepanel-surface #openSidePanelBtn {
+                display: none;
+            }
+
+            html.sidepanel-surface .controls {
+                grid-template-columns: 1fr;
             }
 
             body[data-theme="light"] #injectCookie {
@@ -1036,6 +1076,7 @@
 
                     <button id="clearAll" class="pixel-btn">Clear Current Profile</button>
                     <button id="injectCookie" class="pixel-btn">Inject Cookie</button>
+                    <button id="openSidePanelBtn" class="pixel-btn">Open Side Panel</button>
 
                     <div class="control">
                         <span class="pixel-label">Save To</span>
